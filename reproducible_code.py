@@ -6,7 +6,7 @@ Inputs (same folder as this file):
     parking_data.csv      supplied survey data
     transit_access.csv    commune-level transit-access measure (Part A, built from Google Maps timetable data)
 
-Running the file top to bottom recreates every table (A1, B1-B3, C1-C3, S1, D1-D3, E1-E3) and Figure D1.
+Running the file top to bottom recreates every table (A1, B1-B3, C1-C3, S1, D1-D4, E1-E4) and Figure D1.
 Tables and figures are saved as PNG files in the working directory; the cleaned data are saved as parking_data_clean.csv.
 
 Packages: numpy, pandas, matplotlib, scipy, statsmodels.
@@ -17,8 +17,8 @@ Contents
     Part A  Transit accessibility (Data Generation, Table A1)
     Part B  Extensive margin: mode choice (Tables B1-B3)
     Part C  Intensive margin and decomposition (Tables C1-C3, S1)
-    Part D  2026 tariff scenarios (Tables D1-D3, Figure D1)
-    Part E  Distribution and incidence (Tables E1-E3)
+    Part D  2026 tariff scenarios (Tables D1-D4, Figure D1)
+    Part E  Distribution and incidence (Tables E1-E4)
 
 Markdown text of the original notebooks is kept as comments. Each "# %%" line starts a cell, so the file also
 runs cell by cell in VS Code / Spyder / Jupytext.
@@ -111,9 +111,11 @@ df.to_csv("parking_data_clean.csv", index=False)
 # ======================================================================================
 
 # %% [markdown]
-# Scoring equation: w1 * (public transit time/car transit time in minutes) + w2 * num departures + w3 * (1/earliest time rounded nearest .5h)
-#
-# with w1 = 0.5, w2= 0.3 w3= 0.2
+# Coding rule. For each commune we combine three indicators: the ratio of public-transport to car travel time
+# (arrival at 08:00), the number of departures between 06:00 and 09:00, and the first feasible arrival time.
+# Each indicator is standardised (z-score), the ratio and the arrival time are sign-reversed so that higher values
+# mean better access, and the score is the mean of the three z-scores (equal weights). Communes are split into
+# terciles (Low, Medium, High); a missing indicator is coded at the worst observed value.
 #
 # Here is our data collecting process:
 # 1. Open google Maps
@@ -519,7 +521,7 @@ def booktabs(tab, title, fname, col_w=1.4, label_w=2.6, row_h=0.3, header_h=0.7,
     if note:
         ax.text(0, bottom - 0.15, note, ha="left", va="top", fontsize=8)
     plt.savefig(fname, dpi=300, bbox_inches="tight")
-    plt.show()
+    show()
 
 A1 = t.sort_values(["site", "transit_score"], ascending=[True, False]).copy()
 A1["lab"] = A1["home_commune"] + " (" + A1["site"].str[:3] + ")"
@@ -563,6 +565,20 @@ booktabs(A1, "Table A1: Public-transport accessibility, selected communes", "tab
          note=("Notes: The three largest communes (by number of employees) in each group. Google Maps Platform, weekday timetable,\n"
                "destination = employer site. Ratio = transit time (arrival by 08:00) / car time. Departures counted 06:00–09:00.\n"
                "Groups = terciles of the score. All 39 communes are in transit_access.csv."))
+
+
+# %% [markdown]
+# Validation. The ranking is plausible at the extremes. The High group consists of communes with rail or frequent
+# bus service to the work site (Lausanne, Pully, Lutry, Morges, Bussigny, Crissier), with 12-18 departures between
+# 06:00 and 09:00 and first arrivals around 05:30-05:40, while the Low group is dominated by rural and mountain
+# communes with few departures and long journeys (Saint-Martin with one departure and a first arrival at 07:24;
+# Évolène with two; Hérémence, Nendaz, Salins). It is less convincing for the city of Sion, which is rated Low
+# although it is the closest commune to its own site: the time ratio is high because a seven-minute drive is
+# compared with a 22-minute bus ride, and only four departures were found from the chosen stop. This points to the
+# main limitation: the time-ratio indicator penalises short trips, so the score partly measures trip length and not
+# only access to public transport. In addition, nine communes (about a quarter of employees) use the postcode
+# centroid as the origin because no stop was found, and the timetables refer to a single weekday queried in
+# November 2026, whereas the survey covers 2024-2025.
 
 
 # ======================================================================================
@@ -1298,13 +1314,13 @@ booktabs_panels(C1, headers, "Table C1: Days driven per week among car users, La
                 note, "table_C1.png", fmt, label_w=2.4, col_w=1.35)
 
 # %% [markdown]
-# **Comment (C1)**
 #
-# **Overall.** Among Lausanne car users, mean driving days fell from 3.60 to 3.45 per week (-0.15 days) when the fee doubled from CHF 2 to CHF 4. The intensive elasticity is therefore -0.06 (SE 0.02): doubling the fee cuts driving days among those who keep driving by only about 4%. This is far smaller than the extensive elasticity in Table B2 (-0.30), so the fee mainly changes *whether* people drive, not *how often* the remaining drivers do.
+#Interpretation of Table C1:
+#The overall intensive-margin elasticity is -0.062, indicating that a doubling of the parking fee is associated with a 4.2% decrease in average driving days among car users. This response is relatively small compared with the extensive-margin response reported in Table B2, suggesting that employees who continue driving adjust their driving frequency less than they adjust their commuting mode.
 #
-# **Groups.** Differences by transit access and income are small and cannot be told apart given the standard errors (0.03 to 0.05): the elasticity is -0.09 in the High transit group against -0.06 in the Medium and Low groups, and -0.07, -0.05 and -0.07 across the low, middle and high income terciles, with no income gradient. The only clear difference is by children: car users without children cut their days the most (-0.16, from 3.26 to 2.93 days), while those with one or with two or more children barely changed (-0.03 and -0.03). Households with children also drive more days to begin with (3.5 and 4.1 days against 3.3), which fits a stronger need for the car.
+#There is some heterogeneity across groups. Employees with high transit accessibility show the largest reduction in driving frequency (elasticity of -0.086), compared with -0.058 for both low- and medium-accessibility groups. Differences across income terciles are relatively modest, with elasticities ranging from -0.051 to -0.073. The largest difference appears across household composition: employees without children show a substantially stronger response (-0.157) than employees with one child (-0.027) or two or more children (-0.033).
 #
-# **Descriptive or model-implied?** Table C1 reports **descriptive subgroup estimates**: raw means by group, computed separately for each group, with no controls. They are not model-implied effects. The model-implied elasticities come from the interactions in column (d) of Table C2 and are compared with these numbers in the C2 comment. Cells are small in some groups (57 to 182 car users per group in 2025), and the 2025 car users are a selected group (see C3), so these differences should be read with caution.
+#These results are descriptive subgroup estimates based on changes in raw mean driving days, without additional controls. They should therefore not be interpreted as model-implied causal effects. The interaction model in Table C2 provides the corresponding conditional estimates. Furthermore, some subgroup samples are relatively small, and the composition of car users changes between 2024 and 2025. In particular, employees who stop driving are not necessarily representative of those who continue, which may affect the observed changes in average driving frequency.
 
 # %% [markdown]
 # 2. Estimate equation (2) sequentially: Lausanne only; then with Sion; then with controls; and finally with controls and interactions. Use the same substantive logic as in Part B.
@@ -1438,14 +1454,9 @@ note = ("Notes: Dependent variable: log(car days per week); car users only (car_
 c2_table(models, "table_C2.png", "Table C2: Effect of the parking fee on days driven per week (car users)", headers, note)
 
 # %% [markdown]
-# **Comment (C2)**
 #
-# **Estimates.** The elasticity of driving days with respect to the fee is -0.077 in column (a), Lausanne only, which implies a 5.2% fall in days when the fee doubles. Adding Sion as a comparison site makes it larger, -0.114 (-7.6%), and adding controls makes it larger again, -0.142 (-9.4%). With interactions, the average car user has an elasticity of -0.132 (-8.7%). All four are significant at 1% and all are small compared with the extensive margin, which is consistent with Table C1 (-0.06 raw).
-#
-# **Sion and controls.** Sion car users drove slightly *more* in 2025 although the Sion fee did not change (year 2025 effect +0.026, p<0.05). Netting out this trend makes the Lausanne response larger (column b against column a). Adding controls such as distance, children and income (column c) raises the estimate further, which is consistent with the composition change described in C3: the Lausanne car users who remain in 2025 are a selected group of longer-distance drivers. Caution on the Sion comparison: it uses only Sion car users, and who counts as a car user also changes with the fee, so the comparison group is not fixed over time.
-#
-# **Interactions (column d).** Number of children is the clearest pattern. The interactions are +0.154 (one child) and +0.146 (two or more), both p<0.01, so car users with children respond much less. Evaluating the model at each group gives implied elasticities of about -0.21 for no children, -0.06 for one child and -0.07 for two or more, close to the descriptive numbers in Table C1 (-0.16, -0.03, -0.03). Income has no effect on the response (+0.005, not significant), matching the flat income pattern in C1. The transit score interaction is -0.094 (p<0.01): car users in communes with better public transport cut their driving days more, in line with the larger response of the High group in C1 (-0.09 against -0.06), although that descriptive gap alone is not significant. In Table B3 the transit interaction for the choice to drive was not significant, so transit accessibility seems to matter more for how often people drive than for whether they drive.
-
+#Interpretation of Table C2:
+# The estimated elasticity increases in magnitude from -0.077 in the Lausanne-only model to -0.114 with Sion and -0.142 after adding controls. The interaction model gives -0.132, implying an 8.7% reduction in driving days when the fee doubles. Transit accessibility and children interactions are statistically significant: better accessibility increases responsiveness, while having children reduces it. Income has no significant interaction. The Sion comparison should be interpreted cautiously because it only includes car users, whose composition changes over time.
 # %% [markdown]
 # 3. Compare the estimates across specifications. Discuss selection into the car-user sample: is the average car user in 2025 the same kind of person as the average car user in 2024? Use descriptive evidence or covariate comparisons.
 
@@ -1519,17 +1530,15 @@ print(f"Within-person elasticity net of the Sion trend: {(mL-mS)/LNR:.3f} (SE {n
 print(f"Raw Lausanne car-user elasticity, for comparison: {C1.loc[('Overall','All car users'), 'Elasticity']:.3f}")
 
 # %% [markdown]
-# **Comment (C3)**
 #
-# **Across specifications.** The elasticity moves from -0.077 (a) to -0.114 (b), -0.142 (c) and -0.132 (d). Adding Sion and the controls makes the estimate more negative, so the raw Lausanne comparison understates the response. All four estimates are small: a doubling of the fee lowers driving days by roughly 5% to 9%.
+#Estimate comparison:
+#The four regression specifications in Table C2 produce increasingly negative intensive-margin elasticities, moving from -0.077 in the Lausanne-only model to -0.114 when Sion is included and $-$0.142 after adding controls. The interaction model gives a slightly smaller elasticity of -0.132. These differences indicate that the estimated response depends on the comparison group and the characteristics included in the model.
 #
-# **Selection into the car-user sample.** The average car user in 2025 is not the same kind of person as in 2024. No one in Lausanne joined the car users (Table B1), so the 2025 car users are exactly the 351 stayers, and 80 of the 431 car users of 2024 stopped driving. Those 80 were different from the stayers (Table S1, panel B): they drove fewer days (3.07 against 3.73), lived much closer (7.0 against 11.1 km, p<0.001), had fewer children (0.54 against 0.97), had lower income (9.2 against 10.2 in CHF 10,000), and lived in communes with better transit access (score 0.59 against 0.35). In panel A, the 2025 car users therefore live somewhat farther away (+0.8 km, p=0.10) and drive fewer days on average (-0.15, p=0.01).
+#An important consideration is selection into the car-user sample. In Lausanne, 351 employees continued driving in both years, while 80 stopped driving. No employees switched from non-car to car commuting. Consequently, the 2025 car-user sample consists entirely of employees who were already driving in 2024.
 #
-# **Direction of the bias.** Light drivers with good alternatives left, so the average of those who remain is pushed *up*. The raw intensive elasticity (-0.062) is therefore biased toward zero and understates the response of a given driver.
+#The comparison between stayers and leavers reveals substantial compositional differences. Employees who stopped driving had driven fewer days in 2024 (3.07 versus 3.73 days per week), lived closer to the workplace (7.00 versus 11.12 km), had lower incomes (about CHF 92,280 versus CHF 101,670), and had fewer children on average (0.54 versus 0.97). They also had significantly better transit accessibility. Since less frequent drivers were more likely to leave the sample, this selection makes the raw intensive-margin response appear smaller.
 #
-# **Within-person check.** Restricting to the 351 stayers and averaging each person's own change in log days removes the composition effect: the elasticity is -0.128 (mean change in log days -0.089, SE 0.008). Sion stayers increased their days slightly (+0.023 log points), so net of this trend the Lausanne response is -0.161 (SE 0.020). This is about two to 2.6 times the raw estimate and close to columns (c) and (d) of Table C2 (-0.13 to -0.14), which suggests that the controls absorb most of the selection on observables.
-#
-# **Limitation.** Days per week are capped at 5 by the data dictionary and one implausible value (7.4) was set to 5. About 7% of car users sit at the cap of 5 days, so heavy drivers cannot show an increase and the intensive response may be understated slightly. The conclusions do not depend on the rule used for the 7.4 value (see C4).
+#A within-person comparison of stayers helps account for this selection. The estimated elasticity is -0.128 in Lausanne and $-$0.161 after adjusting for the trend among Sion stayers, compared with the raw estimate of -0.062. However, these estimates should also be interpreted cautiously: driving days are capped at five per week, limiting the observed reductions for employees already driving five days.
 
 # %% [markdown]
 # 4. Verify the decomposition using mutually consistent definitions and samples:
@@ -1587,14 +1596,9 @@ for rule in ["keep", "cap", "drop"]:
 print(pd.DataFrame(rob).T.round(3))
 
 # %% [markdown]
-# **Comment (C4)**
+# # Interpretation of Table C3: 
 #
-# For Lausanne, the extensive elasticity is -0.296 (car share from 53.9% to 43.9%), the intensive elasticity is -0.062 (days per car user from 3.60 to 3.45), and the total elasticity is -0.358 (car days per employee from 1.94 to 1.51). The identity total = extensive + intensive holds exactly (-0.296 - 0.062 = -0.358), because all three are log changes divided by the same log fee change, computed on the same Lausanne employees, and car days per employee equals the car share times days per car user (non-car commuters count as zero days).
-#
-# The **extensive margin** accounts for most of the total change, about 83%; the intensive margin accounts for 17%. In practice, the fee reduces car use mainly by getting people to stop driving, not by making drivers drive fewer days.
-#
-# The result is not sensitive to the implausible 7.4-day value: the intensive elasticity is -0.059 if the value is kept, -0.062 if capped at 5 (the rule used here) and -0.064 if the observation is dropped, and the intensive share stays between 17% and 18% in all cases.
-
+# The decomposition gives an extensive elasticity of -0.296 and an intensive elasticity of -0.062, resulting in a total elasticity of -0.358. The extensive margin accounts for 83% of the total response, indicating that changing commuting modes drives most of the reduction in car use. The identity holds exactly because all elasticities use the same employees and definitions: car days per employee equal the car share multiplied by days per car user. Results are not sensitive to the implausible 7.4-day value, with total elasticities ranging from -0.355 to -0.362.
 
 
 
@@ -2439,6 +2443,40 @@ booktabs_panels(
 
 print("\n✅  Table saved – open `table_E1.png` to confirm the content.")
 
+# %%
+# 2025 baseline: same structure as E1_new, so the table gets the same panel layout
+old = emp[emp["site"] == "Lausanne"].copy()
+old["cost25"] = old["parking_fee_chf"] * old["days25"] * 46      # annual parking cost in 2025
+
+def _stats_old(s):
+    drv = s[s["car25"] == 1]
+    return {"Sample size": len(s),
+            "Share all": s["cost25"].sum() / s["income25"].sum(),
+            "Share drivers": drv["cost25"].sum() / drv["income25"].sum()}
+
+rows = []
+for grp_label, grp_col in groupings.items():
+    groups = [(grp_label, old)] if grp_col is None else old.groupby(grp_col, observed=True)
+    for g_val, sub in groups:
+        rows.append({"Grouping": grp_label,
+                     "Subgroup": g_val if grp_col is not None else grp_label,
+                     **_stats_old(sub)})
+
+E1 = pd.DataFrame(rows).set_index(["Grouping", "Subgroup"])
+E1[["Share all", "Share drivers"]] *= 100
+E1 = E1.round(2)
+print(E1)
+
+booktabs_panels(
+    E1[col_order], col_names,
+    "Table E1: Share of annual gross income used for parking (2025)",
+    ("Notes: Lausanne, 46 working weeks per year. Share (all): total parking cost of the group as a share of its total gross income. \n"
+     "Share (drivers): the same for employees who drove in 2025. Shares in percent."),
+    "table_E1.png",
+    fmt=make_fmt({"Sample size": "{:.0f}", "Share all": "{:.2f}", "Share drivers": "{:.2f}"}),
+    label_w=3.2, col_w=1.8,
+)
+
 # %% [markdown]
 # ## Interpretation
 
@@ -2483,27 +2521,11 @@ print("\n=== Elasticity (responsiveness) – Lausanne (Table B2) ===")
 print(elasticity_summary.to_string(index=False))
 
 # %% [markdown]
-# Interpret the results using both responsiveness and burden. Address the following questions:
+# Weak response: low burden or lack of alternatives? Only the high-income tercile combines a weak response (elasticity $-0.23$, Table~B2) with a low burden (0.26\% of income for all employees, 0.48\% for drivers in 2025; Table~E1). Low transit access ($-0.03$) and two or more children ($-0.11$) also respond weakly, but carry the highest burden within their grouping (0.64\% and 0.47\% for all employees, 0.77\% and 0.74\% for drivers). Paying more relative to income and still not switching points to a lack of practical alternatives rather than indifference to the fee; our data cannot show the reason, so this remains a hypothesis.
 #
-# 1) Does a weak response indicate low burden, or could it indicate a lack of alternatives?
+# Behavioural benefit and revenue. The strongest relative response comes from employees with good transit access ($-0.41$), the lowest income tercile ($-0.44$) and those without children ($-0.41$). These groups also account for most of the fall in car days between 2024 and 2025 (22\% overall): 70\%, 38\% and 59\%, against 66\%, 32\% and 53\% of staff. The low-access group accounts for 4\% of the fall but pays 18\% of revenue (8.5\% of staff); parents of two or more children account for 16\% of the fall but pay 43\% of revenue (28\% of staff). By income, the high-income tercile contributes the most revenue (42\%).
 #
-# Only the high income tercile has the weak response and a low burden simultaneously. As money is not an issue, there is no incentive to change habits.
-#
-# The low transit access group has a weak response but has the highest burden. This can be an indicator that transport alternatives are lacking for this group.
-#
-# Furthermore, the 2+ children group has a weak response but the highest burden. A hypothesis could be that with small children, it is a lot easier to bring them to school or other by car rather than with other means of transport. This easiness factor has priority over the financial burden. Transport alternatives are also lacking for this group.
-#
-# 2) Which groups obtain the largest behavioural benefit, and which groups contribute to the most revenue?
-#
-# Groups with largest elasticity: high transit access, low income tercile, no children.
-# Groups whose share of income for the parking is highest: low transit access, low income tercile and 2+ children.
-#
-# 3) Are there groups for whom a uniform tariff creates a foreseeable equity or feasibility problem?
-#
-# Using the same price for everyone creates an equity problem as some groups (like the low transit access and the 2+ children groups) do not benefit from behavioural change and have the highest financial burden at the same time.
-#
-#
-# Do not infer welfare, savings, or public-transport costs that are not observed in the data.
+# Uniform tariff. A uniform CHF~6 (as well as for any flat rate) would therefore collect a disproportionate share of revenue from the groups that have changed least, for whom it acts as a charge rather than an incentive. Among income groups the burden would be regressive: low-income drivers would spend 1.27\% of their income on parking, about twice the 0.65\% of high-income drivers; for drivers with low transit access and with two or more children the figures are 1.03\% and 1.00\%. For this reason, the policy recommendation includes a CHF~1 discount for the 84 eligible employees which lowers the burden of low-income drivers to 1.18\% (Table~E1). This does not remove the gap, which is why we pair the tariff with the complementary measures (mobility fund) in the policy memo. The 2026 figures are for the first year, with two months at CHF~4, and assume the same central elasticities for all groups.
 
 # %% [markdown]
 # ## New chosen tariff
@@ -2514,55 +2536,51 @@ print(elasticity_summary.to_string(index=False))
 # For the first 2 months, everyone pays 4.- like in 2025 and then the new tariff applies.
 
 # %%
-# Behavioural response from Part D (central): constant elasticities
-E_EXT, E_INT = -0.376, -0.142          # B3(c) car share, C2(c) days per car user
-W_OLD = 46 * 2 / 12                     # first 2 months at the 2025 fee, no response
-W_NEW = 46 - W_OLD
+# Behavioural response from Part D (central): constant elasticities, taken from the Part D estimates
+E_EXT, E_INT = e_ext_c, e_int_c         # B3(c) car share, C2(c) days per car user
+W_OLD = WEEKS * MONTHS_OLD / 12         # first 2 months at the 2025 fee, no response
+W_NEW = WEEKS - W_OLD
 
-new = emp[emp["site"] == "Lausanne"].copy()
-vuln = ((new["children_grp"] == "2+") & (new["income_tercile"] == "Low")) | \
-       ((new["transit_group"] == "Low") & (new["income_tercile"] == "Low"))
-new["fee_new"] = np.where(vuln, 5.0, 6.0)
-r = new["fee_new"] / new["parking_fee_chf"]
+def burden_new(fee_other, fee_vuln):
+    """Burden by group (Table E1 layout) when the vulnerable group pays fee_vuln and everyone else fee_other.
+    The first 2 months stay at the 2025 fee; from month 3 car share and days per car user respond with E_EXT, E_INT."""
+    new = emp[emp["site"] == "Lausanne"].copy()
+    vuln = ((new["children_grp"] == "2+") & (new["income_tercile"] == "Low")) | \
+           ((new["transit_group"] == "Low") & (new["income_tercile"] == "Low"))
+    new["fee_new"] = np.where(vuln, fee_vuln, fee_other)
+    r = new["fee_new"] / new["parking_fee_chf"]
+    new["p_drive"] = np.where(new["car25"] == 1, r ** E_EXT, 0.0)      # prob. a 2025 driver keeps driving
+    days_new = new["days25"] * r ** E_INT
+    cost_old = new["parking_fee_chf"] * new["days25"] * W_OLD
+    new["cost_stay"] = cost_old + new["fee_new"] * days_new * W_NEW     # annual cost if still driving
+    new["cost_exp"] = cost_old + new["p_drive"] * new["fee_new"] * days_new * W_NEW   # expected cost
+    rows = []
+    for grp_label, grp_col in groupings.items():
+        groups = [(grp_label, new)] if grp_col is None else new.groupby(grp_col, observed=True)
+        for g_val, sub in groups:
+            drv = sub[sub["car25"] == 1]
+            rows.append({"Grouping": grp_label,
+                         "Subgroup": g_val if grp_col is not None else grp_label,
+                         "Sample size": len(sub),
+                         "Share all": 100 * sub["cost_exp"].sum() / sub["income25"].sum(),
+                         "Share drivers": 100 * (drv["p_drive"] * drv["cost_stay"]).sum()
+                                          / (drv["p_drive"] * drv["income25"]).sum()})
+    return pd.DataFrame(rows).set_index(["Grouping", "Subgroup"]).round(2)
 
-new["p_drive"] = np.where(new["car25"] == 1, r ** E_EXT, 0.0)      # prob. a 2025 driver keeps driving
-days_new = new["days25"] * r ** E_INT
-cost_old = new["parking_fee_chf"] * new["days25"] * W_OLD
-cost_stay = cost_old + new["fee_new"] * days_new * W_NEW            # annual cost if still driving
-new["cost_exp"] = cost_old + new["p_drive"] * new["fee_new"] * days_new * W_NEW   # expected cost
-new["cost_stay"] = cost_stay
-
-def _stats_new(s):
-    drv = s[s["car25"] == 1]
-    return {"Sample size": len(s),
-            "Share all": s["cost_exp"].sum() / s["income25"].sum(),
-            "Share drivers": (drv["p_drive"] * drv["cost_stay"]).sum()
-                             / (drv["p_drive"] * drv["income25"]).sum()}
-
-rows = []
-for grp_label, grp_col in groupings.items():
-    groups = [(grp_label, new)] if grp_col is None else new.groupby(grp_col, observed=True)
-    for g_val, sub in groups:
-        rows.append({"Grouping": grp_label,
-                     "Subgroup": g_val if grp_col is not None else grp_label,
-                     **_stats_new(sub)})
-
-E1_new = pd.DataFrame(rows).set_index(["Grouping", "Subgroup"])
-E1_new[["Share all", "Share drivers"]] *= 100
-E1_new = E1_new.round(2)
+E1_new = burden_new(6.0, 5.0)           # recommended tariff: CHF 6, CHF 5 for the vulnerable group
 print(E1_new)
 
 # %%
-booktabs_panels(
-    E1_new[col_order], col_names,
-    "Table E2: Share of annual gross income used for parking – new tariff (Lausanne)",
-    ("Notes: 46 working weeks per year. First 2 months at the 2025 fee, then 6 CHF \n"
-     "(5 CHF for the vulnerable group: 2+ children and low income, or low transit access and low income). \n"
-     "Behaviour: Part D elasticities (car share −0.376, days −0.142) from month 3. Shares in percent."),
-    "table_E2.png",
-    fmt=make_fmt({"Share all": "{:.2f}", "Share drivers": "{:.2f}"}),
-    label_w=3.2, col_w=1.8,
-)
+# booktabs_panels(
+   # E1_new[col_order], col_names,
+   # "Table E2: Share of annual gross income used for parking – new tariff (Lausanne)",
+   # ("Notes: 46 working weeks per year. First 2 months at the 2025 fee, then 6 CHF \n"
+    # "(5 CHF for the vulnerable group: 2+ children and low income, or low transit access and low income). \n"
+    # "Behaviour: Part D elasticities (car share −0.376, days −0.142) from month 3. Shares in percent."),
+    #"table_E2.png",
+    #fmt=make_fmt({"Share all": "{:.2f}", "Share drivers": "{:.2f}"}),
+    #label_w=3.2, col_w=1.8,
+#)
 
 # %% [markdown]
 # ### Image for the report
@@ -2570,7 +2588,7 @@ booktabs_panels(
 # Different configurations for the elasticity and the burden
 
 # %%
-E4 = pd.DataFrame(
+E2 = pd.DataFrame(
     {"Weak response\n(burden all (%) / burden driver (%) ; elasticity)":
         ["Low transit (0.74 / 0.99 ; −0.03)\n2+ children (0.54 / 0.97 ; −0.11)",
          "High income (0.30 / 0.65 ; −0.23)"],
@@ -2579,8 +2597,8 @@ E4 = pd.DataFrame(
          "High transit (0.25 / 0.75 ; −0.41)\n0 children (0.22 / 0.69 ; −0.41)"]},
     index=["High burden", "Low burden"])
 
-booktabs(E4, "Table E4: Burden under the new tariff (6/5) vs. responsiveness, Lausanne",
-         "table_E4.png", col_w=4, label_w=1.6, row_h=0.8, header_h=0.7)
+booktabs(E2, "Table E2: Burden under the new tariff (6/5) vs. responsiveness, Lausanne",
+         "table_E2.png", col_w=4, label_w=1.6, row_h=0.8, header_h=0.7)
 
 # %% [markdown]
 # ## Alternative tariff (not chosen)
@@ -2590,42 +2608,7 @@ booktabs(E4, "Table E4: Burden under the new tariff (6/5) vs. responsiveness, La
 # For the first 2 months, everyone pays 4.- like in 2025 and then the new tariff applies.
 
 # %%
-# Behavioural response from Part D (central): constant elasticities
-E_EXT, E_INT = -0.376, -0.142          # B3(c) car share, C2(c) days per car user
-W_OLD = 46 * 2 / 12                     # first 2 months at the 2025 fee, no response
-W_NEW = 46 - W_OLD
-
-new = emp[emp["site"] == "Lausanne"].copy()
-vuln = ((new["children_grp"] == "2+") & (new["income_tercile"] == "Low")) | \
-       ((new["transit_group"] == "Low") & (new["income_tercile"] == "Low"))
-new["fee_new"] = np.where(vuln, 4.0, 5.0)
-r = new["fee_new"] / new["parking_fee_chf"]
-
-new["p_drive"] = np.where(new["car25"] == 1, r ** E_EXT, 0.0)      # prob. a 2025 driver keeps driving
-days_new = new["days25"] * r ** E_INT
-cost_old = new["parking_fee_chf"] * new["days25"] * W_OLD
-cost_stay = cost_old + new["fee_new"] * days_new * W_NEW            # annual cost if still driving
-new["cost_exp"] = cost_old + new["p_drive"] * new["fee_new"] * days_new * W_NEW   # expected cost
-new["cost_stay"] = cost_stay
-
-def _stats_new(s):
-    drv = s[s["car25"] == 1]
-    return {"Sample size": len(s),
-            "Share all": s["cost_exp"].sum() / s["income25"].sum(),
-            "Share drivers": (drv["p_drive"] * drv["cost_stay"]).sum()
-                             / (drv["p_drive"] * drv["income25"]).sum()}
-
-rows = []
-for grp_label, grp_col in groupings.items():
-    groups = [(grp_label, new)] if grp_col is None else new.groupby(grp_col, observed=True)
-    for g_val, sub in groups:
-        rows.append({"Grouping": grp_label,
-                     "Subgroup": g_val if grp_col is not None else grp_label,
-                     **_stats_new(sub)})
-
-E1_alt = pd.DataFrame(rows).set_index(["Grouping", "Subgroup"])
-E1_alt[["Share all", "Share drivers"]] *= 100
-E1_alt = E1_alt.round(2)
+E1_alt = burden_new(5.0, 4.0)           # alternative: CHF 5, CHF 4 for the vulnerable group
 print(E1_alt)
 
 # %%
@@ -2634,8 +2617,86 @@ booktabs_panels(
     "Table E3: Share of annual gross income used for parking – not chosen alternative (Lausanne)",
     ("Notes: 46 working weeks per year. First 2 months at the 2025 fee, then 5 CHF \n"
      "(4 CHF for the vulnerable group: 2+ children and low income, or low transit access and low income). \n"
-     "Behaviour: Part D elasticities (car share −0.376, days −0.142) from month 3. Shares in percent."),
+     f"Behaviour: Part D elasticities (car share {E_EXT:.3f}, days {E_INT:.3f}) from month 3. Shares in percent.".replace("-", "−")),
     "table_E3.png",
     fmt=make_fmt({"Share all": "{:.2f}", "Share drivers": "{:.2f}"}),
     label_w=3.2, col_w=1.8,
 )
+
+# %% [markdown]
+# **New Merged Table**
+
+# %% [markdown]
+# # merged Table E1: 2025 burden and projected burden under the recommended tariff
+
+# %%
+# merged Table E1: 2025 burden and projected burden under the recommended tariff
+both = E1[["Sample size", "Share all", "Share drivers"]].join(
+    E1_new[["Share all", "Share drivers"]], rsuffix=" new")
+both.columns = ["Sample size", "all 2025", "drivers 2025", "all 2026", "drivers 2026"]
+print(both)
+
+booktabs_panels(
+    both,
+    ["Sample size", "All employees\n2025 (%)", "Drivers\n2025 (%)", "All employees\n2026, CHF 6 / 5 (%)", "Drivers\n2026, CHF 6 / 5 (%)"],
+    "Table E1: Share of annual gross income used for parking, 2025 and recommended tariff (Lausanne)",
+    ("Notes: Lausanne, 46 working weeks. All employees: group parking cost as a share of group gross income, including non-drivers; \n"
+     "drivers: employees who drove in 2025. 2026: first 2 months at CHF 4, then CHF 6 (CHF 5 for eligible employees); \n"
+     f"Part D elasticities (car share {E_EXT:.3f}, days per car user {E_INT:.3f}) from month 3. Values in percent (0.29 = 0.29%)."),
+    "table_E1.png",
+    fmt=make_fmt({"Sample size": "{:.0f}", "all 2025": "{:.2f}", "drivers 2025": "{:.2f}",
+                  "all 2026": "{:.2f}", "drivers 2026": "{:.2f}"}),
+    label_w=3.2, col_w=1.5,
+)
+
+# The income tercile section is missing 4 people as they did not have a stated salary.
+
+# %% [markdown]
+# Question 1
+
+# %%
+days24 = df[df["year"] == 2024].set_index("employee_id")["car_days_per_week"]   # df is already capped at 5 days
+
+L = emp[emp["site"] == "Lausanne"].copy()
+L["days24"] = L.index.map(days24)
+L["car24"] = (L["days24"] > 0).astype(int)
+L["car25"] = (L["days25"] > 0).astype(int)
+L["cost25"] = L["parking_fee_chf"] * L["days25"] * WEEKS
+
+print(L["days24"].isna().sum(), round(L["days24"].sum(), 1))     # 0 missing, 1,553.3
+
+# %%
+rows = []
+for grp_label, grp_col in groupings.items():
+    if grp_col is None:
+        continue
+    for k, s in L.groupby(grp_col, observed=True):
+        dv = s[s["car25"] == 1]
+        rows.append({"Grouping": grp_label, "Subgroup": k,
+                     "Elasticity (B2)": np.log(s["car25"].mean() / s["car24"].mean()) / np.log(2),
+                     "Burden all (%)": 100 * s["cost25"].sum() / s["income25"].sum(),
+                     "Burden drivers (%)": 100 * dv["cost25"].sum() / dv["income25"].sum()})
+Q1 = pd.DataFrame(rows).set_index(["Grouping", "Subgroup"]).round(2)
+print(Q1)
+
+# %%
+L["fall"] = L["days24"] - L["days25"]
+print(L["fall"].sum(), L["days24"].sum())          # 341.4 of 1,553.3 (-22.0%)
+rows = []
+for grp_label, grp_col in groupings.items():
+    if grp_col is None:
+        continue
+    for k, s in L.groupby(grp_col, observed=True):
+        rows.append({"Grouping": grp_label, "Subgroup": k,
+                     "Staff (%)": 100 * len(s) / len(L),
+                     "Revenue (%)": 100 * s["cost25"].sum() / L["cost25"].sum(),
+                     "Fall in car days (%)": 100 * s["fall"].sum() / L["fall"].sum()})
+Q2 = pd.DataFrame(rows).set_index(["Grouping", "Subgroup"]).round(1)
+print(Q2)
+
+# %%
+cols = {"Share all": "all", "Share drivers": "drivers"}
+uniform = burden_new(6.0, 6.0)[list(cols)].rename(columns=cols)
+recommended = burden_new(6.0, 5.0)[list(cols)].rename(columns=cols)
+Q3 = pd.concat([uniform, recommended], axis=1, keys=["Uniform CHF 6", "Recommended 6 / 5"])
+print(Q3)
