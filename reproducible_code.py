@@ -493,7 +493,7 @@ qdate = (pd.to_datetime(t["query_date"].iloc[0]).strftime("%d %b %Y").lstrip("0"
          if "query_date" in t else "see transit_access.csv")
 
 def booktabs(tab, title, fname, col_w=1.4, label_w=2.6, row_h=0.3, header_h=0.7,
-             header_fs=9, body_fs=9.5, note=None):
+             header_fs=9, body_fs=9.5, note=None, rule_after=()):
     n_rows, n_cols = tab.shape
     widths = [col_w] * n_cols if np.isscalar(col_w) else list(col_w)
     xs = label_w + np.concatenate([[0], np.cumsum(widths)])
@@ -513,11 +513,13 @@ def booktabs(tab, title, fname, col_w=1.4, label_w=2.6, row_h=0.3, header_h=0.7,
     ax.hlines(top, 0, width, color="black", lw=1.6)
     ax.hlines(body_top, 0, width, color="black", lw=0.7)
     ax.hlines(bottom, 0, width, color="black", lw=1.6)
+    for k in rule_after:                      # thin rule after data row k (1-based)
+        ax.hlines(body_top - row_h * k, 0, width, color="black", lw=0.4)
     ax.text(width / 2, height - 0.2, title, ha="center", va="center", fontsize=12, weight="bold")
     if note:
         ax.text(0, bottom - 0.15, note, ha="left", va="top", fontsize=8)
     plt.savefig(fname, dpi=300, bbox_inches="tight")
-    show()
+    plt.show()
 
 A1 = t.sort_values(["site", "transit_score"], ascending=[True, False]).copy()
 A1["lab"] = A1["home_commune"] + " (" + A1["site"].str[:3] + ")"
@@ -538,7 +540,28 @@ booktabs(A1, "Table A1: Public-transport accessibility by commune", "table_A1.pn
                "Departures counted 06:00–09:00. First arrival = earliest feasible arrival "
                "('–' = none found). Groups = terciles of the score."))
 
+sel = (t.sort_values("n_employees", ascending=False)
+         .groupby("transit_group").head(3).copy())          # 3 largest communes per group
+sel["transit_group"] = pd.Categorical(sel["transit_group"], ["High", "Medium", "Low"], ordered=True)
+sel = sel.sort_values(["transit_group", "n_employees"], ascending=[True, False])
+sel["lab"] = sel["home_commune"] + " (" + sel["site"].str[:3] + ")"
+sel = sel.set_index("lab")
 
+A1 = pd.DataFrame({
+    "Group": sel["transit_group"].astype(str),
+    "Employees": sel["n_employees"].astype(str),
+    "Transit/car\ntime ratio": sel["transit_ratio"].map(lambda v: "–" if pd.isna(v) else f"{v:.2f}"),
+    "Departures\n06–09h": sel["departures_0600_0900"].astype(int).astype(str),
+    "First\narrival": sel["first_arrival_time"].fillna("–"),
+    "Score": sel["transit_score"].map(lambda v: f"{v:.2f}".replace("-", "−")),
+})
+A1.index.name = None
+
+booktabs(A1, "Table A1: Public-transport accessibility, selected communes", "table_A1_short.png",
+         col_w=[1.1, 1.2, 1.3, 1.3, 1.2, 1.1], label_w=2.8, row_h=0.3, rule_after=[3, 6],
+         note=("Notes: The three largest communes (by number of employees) in each group. Google Maps Platform, weekday timetable,\n"
+               "destination = employer site. Ratio = transit time (arrival by 08:00) / car time. Departures counted 06:00–09:00.\n"
+               "Groups = terciles of the score. All 39 communes are in transit_access.csv."))
 
 # ======================================================================================
 # PART B: EXTENSIVE MARGIN: MODE CHOICE
