@@ -557,11 +557,13 @@ A1 = pd.DataFrame({
 })
 A1.index.name = None
 
+#short version of the table for the technical report
 booktabs(A1, "Table A1: Public-transport accessibility, selected communes", "table_A1_short.png",
          col_w=[1.1, 1.2, 1.3, 1.3, 1.2, 1.1], label_w=2.8, row_h=0.3, rule_after=[3, 6],
          note=("Notes: The three largest communes (by number of employees) in each group. Google Maps Platform, weekday timetable,\n"
                "destination = employer site. Ratio = transit time (arrival by 08:00) / car time. Departures counted 06:00–09:00.\n"
                "Groups = terciles of the score. All 39 communes are in transit_access.csv."))
+
 
 # ======================================================================================
 # PART B: EXTENSIVE MARGIN: MODE CHOICE
@@ -1595,6 +1597,7 @@ print(pd.DataFrame(rob).T.round(3))
 
 
 
+
 # ======================================================================================
 # PART D: 2026 TARIFF SCENARIOS
 # ======================================================================================
@@ -1610,6 +1613,7 @@ print(pd.DataFrame(rob).T.round(3))
 # * **Site:** Lausanne only (the only site where the fee changed, so the only site with an estimated response). Sion stays at CHF 2 and is not forecast.
 # * **Days rule:** the one implausible value (7.4 days) is capped at 5, as in Part C.
 # * **Central elasticities:** from the specification with Sion as comparison site and controls (B3(c), C2(c)).
+# * **Recommended tariff:** CHF 6 with a CHF 1 discount (CHF 5) for low-income employees who also have low transit access or 2+ children (Section 6).
 
 # %%
 # packages
@@ -1699,7 +1703,7 @@ def booktabs_panels(panels, headers, title, note, fname, label_w=3.2, col_w=1.35
         y -= row_h
     ax.hlines(y, 0, width, color="black", lw=1.6)
     ax.text(0, y - 0.3, note, ha="left", va="top", fontsize=8.5)
-    plt.savefig(fname, dpi=300, bbox_inches="tight")
+    plt.savefig(fname, dpi=600, bbox_inches="tight")
     show()
 
 # %% [markdown]
@@ -1725,7 +1729,7 @@ print(f"annual revenue    = CHF {rev0:,.0f}")
 # %% [markdown]
 # **2. Elasticities: where they come from**
 #
-# * **Extensive margin.** Table B3(c) is a linear probability model, `uses_car ~ log(fee) + site + year + controls`. Its coefficient `b` is the change in the *probability* of driving per unit of log fee. Doubling the fee changes the car share by `b x ln 2` percentage points. To turn this into an elasticity we compare the observed 2025 share with the share that would have prevailed *without* the fee increase (observed share minus `b x ln 2`; `b` is negative). The elasticity is the log ratio of the two shares divided by ln 2. This conversion is our own step; B3 does not report an elasticity.
+# * **Extensive margin.** Table B3(c) is a linear probability model, `uses_car ~ log(fee) + site + year + controls`. Its coefficient `b` is the change in the *probability* of driving per unit of log fee. Doubling the fee changes the car share by `b x ln 2` (in percentage points: 100 x b x ln 2). To turn this into an elasticity we compare the observed 2025 share with the share that would have prevailed *without* the fee increase (observed share minus `b x ln 2`; `b` is negative). The elasticity is the log ratio of the two shares divided by ln 2. This conversion is our own step; B3 does not report an elasticity.
 # * **Intensive margin.** Table C2(c) regresses `log(car days)` on `log(fee)` among car users, so its coefficient is already an elasticity.
 # * **Raw values.** Tables B2 and C1 give the plain Lausanne before-after elasticities (no comparison site, no controls). They are used as an alternative in the sensitivity check.
 
@@ -1777,12 +1781,12 @@ print(f"total elasticity (central)     = {e_ext_c + e_int_c:.3f}")
 # %% [markdown]
 # **Choice of central elasticities**
 #
-# *To adapt after team discussion.* The central forecast uses the extensive elasticity implied by Table B3(c) (about -0.38) and the intensive elasticity from Table C2(c) (about -0.14).
+# The central forecast uses the extensive elasticity implied by Table B3(c) (about -0.38) and the intensive elasticity from Table C2(c) (about -0.14).
 # Reasons:
 #
 # (i) both come from the specification that uses Sion as a comparison site, so the general rise in car use between 2024 and 2025 (visible in Sion, where the fee did not change) is not mistaken for part of the policy effect;
 #
-# (ii) the raw before-after values (-0.30 and -0.06) are too small for exactly this reason, and the raw intensive value is also biased upwards by composition: the employees who stopped driving were occasional drivers (about 3.1 days vs 3.7 days for those who kept driving, Table S1), so the remaining car users drive more on average;
+# (ii) the raw before-after values (-0.30 and -0.06) are too small for exactly this reason, and the raw intensive value is also biased towards zero by composition: the employees who stopped driving were occasional drivers (about 3.1 days vs 3.7 days for those who kept driving), so the remaining car users drive more on average;
 #
 # (iii) the within-person estimate for stayers in Part C (-0.16 net of the Sion trend) is close to the C2(c) value. The regression controls only for observed characteristics, so selection is accounted for only partly.
 
@@ -1828,15 +1832,19 @@ D1 = pd.DataFrame({
 D1.index = [f"CHF {p}" + (" (2025)" if p == 4 else "") for p in TARIFFS]
 
 note = (f"Notes: Lausanne, N = {N} employees; per-week quantities, revenue for {WEEKS} working weeks. CHF 4 = 2025 baseline.\n"
-        f"Constant elasticities: extensive {e_ext_c:.2f} (from Table B3(c)), intensive {e_int_c:.2f} (Table C2(c)); total {e_ext_c+e_int_c:.2f}.\n"
-        "Car days per employee = car share x days per car user (non-drivers count as 0). Observed fees: CHF 2 and 4 only.")
+        f"Constant elasticities: extensive {e_ext_c:.2f} (converted from the log(fee) coefficient in Table B3(c)), intensive {e_int_c:.2f} (Table C2(c)); total {e_ext_c+e_int_c:.2f}.\n"
+        "Car days per employee = car share x days per car user (non-drivers count as 0). Observed fees: CHF 2 and 4 only; forecasts are credible up to CHF 6.")
 booktabs(D1, "Table D1: Forecast outcomes by daily parking fee, Lausanne", "table_D1.png", note=note,
          col_w=[1.5, 1.5, 1.7, 1.9, 1.7], label_w=1.7, row_h=0.45)
 
 # %% [markdown]
 # **Comment (D1)**
 #
-# *To write after the team has agreed on the central elasticities.* Points to cover: the car share falls from 43.9% at CHF 4 to about 37.7% at CHF 6 and 31.1% at CHF 10; days per car user fall only slightly (3.45 to 3.26 at CHF 6); total car days per employee fall by about 19% at CHF 6 and 38% at CHF 10; revenue rises at every tariff because the total elasticity (about -0.52) is smaller than 1 in absolute value (revenue elasticity = 1 + total elasticity, about +0.48), so higher fees raise revenue even as car use falls. The tariff with the highest revenue is therefore not automatically the best choice (see Part F).
+# The central forecast combines two reactions to a higher fee. The extensive elasticity (−0.38) is converted from the log(fee) coefficient of −0.188 in Table B3(c); the intensive elasticity (−0.14) is the coefficient (= elasticity) in Table C2(c). A doubling of the fee therefore lowers the car share by about 23% and the days per car user by about 9%, and the total elasticity is about −0.52.
+#
+# At CHF 6 the car share falls from 43.9% to 37.7%, and days per car user fall only slightly (3.45 to 3.26). Total car days per employee fall by about 19%. At CHF 10 the car share is 31.1% and car days fall by about 38%.
+#
+# Revenue rises at every tariff. Because the total elasticity is smaller than 1 in absolute value, the revenue elasticity (1 + total elasticity) is about +0.48: at CHF 6, revenue is about 22% higher than at CHF 4, even though car use falls. The tariff with the highest revenue is therefore not automatically the best choice (see Part F).
 
 # %% [markdown]
 # **4. Sensitivity check**
@@ -1882,7 +1890,11 @@ booktabs_panels(panels, [f"CHF {p}" for p in TARIFFS], "Table D2: Sensitivity of
 # %% [markdown]
 # **Comment (D2)**
 #
-# *To write.* Up to CHF 6 all variants lie close together (car share between 36% and 39%, revenue between CHF 261,000 and 289,000). The spread widens quickly beyond that: at CHF 10 the car share ranges from about 27% (LPM form) to 33% (raw elasticities), and revenue from about CHF 297,000 to 402,000. Two things drive this: the size of the elasticity, and the functional form (a constant elasticity predicts a flatter decline in the car share at high fees than the linear-in-log form). Conclusion: for CHF 5-6 the forecast is robust; for CHF 8-10 the choice of assumption matters more than the point estimate.
+# Up to CHF 6 all variants lie close together: the car share is between 36% and 39%, car days fall by about 13% to 23%, and revenue is between CHF 258,000 and CHF 289,000. The spread widens quickly beyond that. At CHF 8 the car share ranges from about 31% to 36% and revenue from about CHF 284,000 to 348,000. At CHF 10 the car share ranges from about 27% (LPM form) to about 33% (weak response and raw elasticities), and revenue from about CHF 297,000 to 402,000.
+#
+# Two things drive this: the size of the elasticity, and the functional form (a constant elasticity predicts a flatter decline in the car share at high fees than the linear-in-log form).
+#
+# Conclusion: for CHF 5-6 the forecast is robust; for CHF 8-10 the choice of assumption matters more than the point estimate.
 
 # %% [markdown]
 # **5. Figure D1**
@@ -1901,31 +1913,18 @@ for a, col, ylab in [(ax[0], "dpe", "Car days per employee per week"),
     a.fill_between(cen["fee"], lo[col].values * sc, hi[col].values * sc, color="0.85", label="95% CI of elasticities")
     a.plot(cen["fee"], cen[col] * sc, "o-", color="black", label="Central")
     a.plot(alt["fee"], alt[col] * sc, "s--", color="0.4", ms=4, label="Linear-in-log share (LPM)")
-    a.axvline(6, color="0.5", lw=0.7, ls=":")
+    a.axvline(6, color="0.5", lw=0.7, ls=":", label="End of credible range (CHF 6)")
     a.set_xticks(TARIFFS); a.set_xlabel("Daily parking fee (CHF)"); a.set_ylabel(ylab)
     a.spines[["top", "right"]].set_visible(False)
 ax[0].legend(frameon=False, fontsize=8)
 ax[0].set_title("Behaviour: total car use", fontsize=10)
 ax[1].set_title("Revenue", fontsize=10)
-fig.text(0.5, -0.04, "Lausanne, 2025 baseline CHF 4 (N=800). Observed fees: CHF 2 and 4 only; dotted line at CHF 6 marks the end of the\n"
-         "moderate extrapolation (up to 1.5x the highest observed fee); CHF 8 and 10 lie far outside the data.",
+fig.text(0.5, -0.04, "Lausanne, 2025 baseline CHF 4 (N=800). Observed fees: CHF 2 and 4 only. Credible range up to CHF 6 (1.5x the highest observed fee);\n"
+         "CHF 8 is indicative only and CHF 10 lies outside the evidence.",
          ha="center", fontsize=8)
 plt.tight_layout()
 plt.savefig("figure_D1.png", dpi=300, bbox_inches="tight")
 show()
-
-# %% [markdown]
-# **Assumptions, credible range and main risk**
-#
-# *Draft for the report.*
-#
-# **Assumptions.** The forecast assumes constant elasticities estimated from a single fee increase (CHF 2 to 4) in one year, that employees respond only to the fee (no other mobility policy changes, as stated in the case), that the 2025 Lausanne workforce and its composition stay as observed, and that the intensive and extensive margins combine multiplicatively.
-#
-# ADD SION TREND MORE CLEARLY
-#
-# **Credible range.** The data contain only two fee levels, CHF 2 and 4. CHF 5 and 6 (up to 1.5 times the highest observed fee) are a moderate extrapolation, and all sensitivity variants agree closely there. CHF 8 and 10 lie far outside the observed range; they should be read as indicative, and the variants diverge noticeably (Table D2).
-#
-# **Main reason forecasts may fail.** The employees who still drive at CHF 4 are those with the fewest realistic alternatives (they live further away and were the more frequent drivers, Table S1). Further increases may therefore meet weaker responses than the constant elasticity assumes, which would make revenue higher but behaviour change smaller than forecast. In the other direction, a fee crossing a salient threshold could trigger a larger response than a smooth elasticity implies. The estimates also rest on a comparison with Sion that cannot be tested with only two years of data.
 
 # %% [markdown]
 # **6. Two-tier tariff (CHF 6 / CHF 5 with discount)**
@@ -1937,6 +1936,7 @@ show()
 # * Eligibility is defined on the 2025 Lausanne workforce. Income is the 2024 gross income; "low" = lowest tercile of the pooled 2024 sample (same rule as in Part B). Low transit = `transit_group == "Low"` (Part A).
 # * Each group starts from its **own** 2025 baseline (car share, days per car user) and responds with the same central elasticities as in Table D1 (extensive -0.38, intensive -0.14).
 # * "2+ children" is coded as `n_children >= 2`, because the data top out at 2 children.
+# * The four employees without income information are treated as not low-income and therefore not eligible; none of them drives a car, so this does not affect the results.
 
 # %%
 # eligibility (Lausanne, 2025 workforce)
@@ -2012,16 +2012,20 @@ booktabs(D3, "Table D3: Two-tier tariff (CHF 6, discounted CHF 5) vs. uniform CH
 # %% [markdown]
 # **Comment (D3)**
 #
-# With the discount, total car use in Lausanne falls by about 18% instead of about 19% under a uniform CHF 6, and the car share falls from 43.9% to about 38.0% instead of 37.7%. Annual revenue rises by about CHF 45,000 instead of about CHF 48,000. The discount therefore costs about CHF 3,000 of revenue per year and about 1 percentage point of the reduction in car use. The eligible group is small (84 of 800 employees, about 10%): 71 qualify through "low income AND 2+ children" and 24 through "low income AND low transit" (11 meet both). Under the 95% confidence intervals of both elasticities, car days fall by 14% to 21%. Because we assume that every eligible employee claims the discount, these figures are the upper bound for the cost of the discount.
+# With the discount, total car use in Lausanne falls by about 18% instead of about 19% under a uniform CHF 6, and the car share falls from 43.9% to about 38.0% instead of 37.7%. Annual revenue rises by about CHF 45,000 instead of about CHF 48,000. The discount therefore costs about CHF 3,000 of revenue per year and about 1 percentage point of the reduction in car use. The eligible group is small (84 of 800 employees, about 10.5%): 71 qualify through "low income AND 2+ children" and 24 through "low income AND low transit" (11 meet both). Under the 95% confidence intervals of both elasticities, car days fall by 14% to 21%. Because we assume that every eligible employee claims the discount, these figures are the upper bound for the cost of the discount.
+
+# %% [markdown]
+# **7. Alternative tariffs and Table 1 for the memo**
+#
+# The next cell compares the recommended two-tier tariff (CHF 6 / 5) with flat fees and with the alternative in which others pay CHF 5 and eligible employees stay at CHF 4. The printed table (D4) includes the 95% range of the elasticities and is the source for the alternatives section of the memo. The cell after it builds Table 1 of the memo (flat CHF 5, 6 and 8 and the recommended tariff; the alternative is discussed in its own section) and saves it as `table_D4.png`.
 
 # %%
-# Alternative tariffs: one fee for eligible employees, one for everyone else
-SCEN = {"central": (e_ext_c, e_int_c),
-        "weak":    (e_ext_weak,   e_int_c + 1.96 * se_int),
-        "strong":  (e_ext_strong, e_int_c - 1.96 * se_int)}
+# Alternative tariffs: others pay CHF 5 (eligible stay at CHF 4) vs. recommended CHF 6/5 vs. flat fees
+SCEN = {"central": (e_ext_c, e_int_c), "weak": (e_ext_weak, e_int_c + 1.96 * se_int),
+        "strong": (e_ext_strong, e_int_c - 1.96 * se_int)}
 
 def tariff_effect(fee_elig, fee_other, e_ext, e_int):
-    """Lausanne total when eligible employees pay fee_elig and all others pay fee_other."""
+    """Lausanne total for a tariff with one fee for eligible and one for all others (own 2025 baselines)."""
     out = []
     for sub, fee in [(LA[LA["eligible"]], fee_elig), (LA[~LA["eligible"]], fee_other)]:
         s0 = sub["car_user"].mean(); u0 = sub.loc[sub["car_user"], "car_days_per_week"].mean(); r = fee / BASE_FEE
@@ -2029,36 +2033,94 @@ def tariff_effect(fee_elig, fee_other, e_ext, e_int):
         out.append((len(sub), s0, s0 * u0, s, s * u, BASE_FEE * WEEKS * s0 * u0 * len(sub), fee * WEEKS * s * u * len(sub)))
     n = sum(o[0] for o in out)
     w = lambda i: sum(o[0] * o[i] for o in out) / n
-    return {"share0": w(1), "share": w(3), "dpe_chg": 100 * (w(4) / w(2) - 1),
+    return {"share0": w(1), "share": w(3), "dpe0": w(2), "dpe": w(4), "dpe_chg": 100 * (w(4) / w(2) - 1),
             "rev": sum(o[6] for o in out), "extra": sum(o[6] - o[5] for o in out)}
 
 TAR = {"Recommended (others 6, eligible 5)": (5, 6),
        "Alternative (others 5, eligible 4)": (4, 5),
        "Flat CHF 5": (5, 5), "Flat CHF 6": (6, 6), "Flat CHF 8": (8, 8)}
-rows = {}
+rows, NUM = {}, {}
 for name, (fe, fo) in TAR.items():
-    c  = tariff_effect(fe, fo, *SCEN["central"])
-    lo = tariff_effect(fe, fo, *SCEN["weak"])["dpe_chg"]
-    hi = tariff_effect(fe, fo, *SCEN["strong"])["dpe_chg"]
+    c = tariff_effect(fe, fo, *SCEN["central"]); NUM[name] = c
+    lo = tariff_effect(fe, fo, *SCEN["weak"])["dpe_chg"]; hi = tariff_effect(fe, fo, *SCEN["strong"])["dpe_chg"]
     rows[name] = {"Car share (%)\n2025 -> new": f"{100*c['share0']:.1f} -> {100*c['share']:.1f}",
-                  "Car days\nvs. 2025 (%)":      f"{c['dpe_chg']:+.1f}",
-                  "95% range\ncar days (%)":     f"{hi:+.1f} to {lo:+.1f}",
-                  "Revenue vs.\n2025 (CHF)":     f"{c['extra']:+,.0f}"}
+                  "Car days per week\n2025 -> new": f"{c['dpe0']:.2f} -> {c['dpe']:.2f}",
+                  "Car days\nvs. 2025 (%)": f"{c['dpe_chg']:+.1f}",
+                  "95% range\ncar days (%)": f"{hi:+.1f} to {lo:+.1f}",
+                  "Revenue vs.\n2025 (CHF)": f"{c['extra']:+,.0f}"}
 D4 = pd.DataFrame(rows).T
 print(D4.to_string())
+
+# %%
+# Table 1 for the memo: tariff options compared (the alternative 5/4 is discussed in its own section)
+order = [("Flat CHF 5", "Flat CHF 5"), ("Flat CHF 6", "Flat CHF 6"), ("Flat CHF 8", "Flat CHF 8"),
+         ("Recommended (others 6, eligible 5)", "Recommended: CHF 6 / 5")]
+M = pd.DataFrame({
+    "Car days per employee\nand week (2025 -> new)": [f"{NUM[k]['dpe0']:.2f} -> {NUM[k]['dpe']:.2f} ({NUM[k]['dpe_chg']:+.1f}%)" for k, _ in order],
+    "Car share (%)\n2025 -> new": [f"{100*NUM[k]['share0']:.1f} -> {100*NUM[k]['share']:.1f}" for k, _ in order],
+    "Revenue vs.\n2025 (CHF)": [f"{NUM[k]['extra']:+,.0f}" for k, _ in order]},
+    index=[lab for _, lab in order])
+print(M.to_string())
+note = "Notes: Lausanne, 800 employees, 46 working weeks, baseline CHF 4 (2025). Central elasticities; all eligible employees are assumed to claim the discount."
+booktabs(M, "Table 1: Tariff options compared (central forecast, Lausanne)", "table_D4.png", note=note,
+         col_w=[2.6, 1.8, 1.7], label_w=3.2, row_h=0.45, header_fs=9.5, body_fs=10)
+
+# %%
+# First-year (2026) revenue of the recommended tariff (CHF 6 / 5), with the 2-month implementation period
+# Assumption: the fee stays at CHF 4 until 1 March 2026 and the new tariff applies for the remaining 10 of 12 months.
+# Working weeks are assumed to be spread evenly over the year, and employees react fully from 1 March.
+MONTHS_OLD, MONTHS_NEW = 2, 10
+rec = NUM["Recommended (others 6, eligible 5)"]
+
+rev_old_year = BASE_FEE * WEEKS * rec["dpe0"] * N          # full year at CHF 4 (2025 baseline)
+rev_new_year = rec["rev"]                                  # full year at the new tariff (steady state)
+
+rev_2026 = rev_old_year * MONTHS_OLD / 12 + rev_new_year * MONTHS_NEW / 12
+extra_2026 = rev_2026 - rev_old_year                       # = steady-state extra x 10/12
+
+print(f"Full year at CHF 4 (baseline)            : CHF {rev_old_year:>9,.0f}")
+print(f"Full year at the new tariff (steady state): CHF {rev_new_year:>9,.0f}  ({rec['extra']:+,.0f})")
+print(f"2026: 2 months at CHF 4 + 10 months new   : CHF {rev_2026:>9,.0f}")
+print(f"Extra revenue in 2026 vs. baseline        : CHF {extra_2026:>9,.0f}  ({MONTHS_NEW}/12 of the annual effect)")
 
 # %% [markdown]
 # **Assumptions, credible range and main risk**
 #
-# *Draft for the report.*
-#
 # **Assumptions.** The forecast assumes constant elasticities estimated from a single fee increase (CHF 2 to 4) in one year, that employees respond only to the fee (no other mobility policy changes, as stated in the case), that the 2025 Lausanne workforce and its composition stay as observed, and that the intensive and extensive margins combine multiplicatively. The central elasticities come from the specification with Sion as comparison site. Converting the extensive coefficient into an elasticity assumes that, without the fee increase, Lausanne would have followed the trend observed in Sion (a rise in car share of about 3 percentage points between 2024 and 2025). This cannot be tested with only two years of data; the raw Lausanne-only elasticities are therefore shown as a sensitivity check (Table D2).
 #
-# **Two-tier tariff (Table D3).** The scenario with a standard fee of CHF 6 and a discounted fee of CHF 5 assumes that (i) every eligible employee claims the discount, so the figures are an upper bound for the cost of the discount; (ii) eligibility is defined on the 2025 Lausanne workforce as low income AND (low transit access OR 2 or more children), with low income meaning the lowest tercile of the pooled 2024 gross income (as in Part B) and low transit access as defined in Part A; (iii) each group starts from its own 2025 car share and days per car user and responds with the same central elasticities as the whole workforce, since we do not estimate separate elasticities by group. This is supported by the data: between 2024 and 2025 the car share of the eligible group fell by 10.7 percentage points and that of the other employees by 9.9 points. Even if the eligible group responded only half as strongly, total car days would fall by about 17% instead of 18%; and (iv) the four employees without income information are classified as not low-income and therefore not eligible, which does not affect the results because none of them drives a car. The eligible group (84 of 800 employees) has a higher car share (53.6%) than the rest (42.7%).
+# **Two-tier tariff (Table D3).** The scenario with a standard fee of CHF 6 and a discounted fee of CHF 5 assumes that (i) every eligible employee claims the discount, so the figures are an upper bound for the cost of the discount; (ii) eligibility is defined on the 2025 Lausanne workforce as low income AND (low transit access OR 2 or more children), with low income meaning the lowest tercile of the pooled 2024 gross income (as in Part B) and low transit access as defined in Part A; (iii) each group starts from its own 2025 car share and days per car user and responds with the same central elasticities as the whole workforce, since separate estimates for a group of only 84 employees would be too imprecise. This is supported by the data: between 2024 and 2025 the car share of the eligible group fell by 10.7 percentage points and that of the other employees by 9.9 points. Even if the eligible group responded only half as strongly, total car days would fall by about 17% instead of 18%; and (iv) the four employees without income information are classified as not low-income and therefore not eligible, which does not affect the results because none of them drives a car. The eligible group (84 of 800 employees) has a higher car share (53.6%) than the rest (42.7%).
 #
-# **Credible range.** The data contain only two fee levels, CHF 2 and 4. CHF 5 and 6 (up to 1.5 times the highest observed fee) are a moderate extrapolation, and all sensitivity variants agree closely there. CHF 8 and 10 lie far outside the observed range; they should be read as indicative, and the variants diverge noticeably (Table D2).
+# **Credible range.** The data contain only two fee levels, CHF 2 and 4. We consider forecasts credible up to CHF 6 (1.5 times the highest observed fee), and all sensitivity variants agree closely there. CHF 8 (a doubling) is indicative only, CHF 10 lies outside the evidence, and the variants diverge noticeably (Table D2).
 #
-# **Main reason forecasts may fail.** The employees who still drive at CHF 4 are those with the fewest realistic alternatives (they live further away and were the more frequent drivers, Table S1). Further increases may therefore meet weaker responses than the constant elasticity assumes, which would make revenue higher but behaviour change smaller than forecast. In the other direction, a fee crossing a salient threshold could trigger a larger response than a smooth elasticity implies. The estimates also rest on a comparison with Sion that cannot be tested with only two years of data.
+# **Main reason forecasts may fail.** The employees who still drive at CHF 4 are those with the fewest realistic alternatives (they live further away and were the more frequent drivers). Further increases may therefore meet weaker responses than the constant elasticity assumes, which would make revenue higher but behaviour change smaller than forecast. In the other direction, a fee crossing a salient threshold could trigger a larger response than a smooth elasticity implies. The estimates also rest on a comparison with Sion that cannot be tested with only two years of data.
+
+# %% [markdown]
+# Longer Version Latex
+
+# %% [markdown]
+# For the central forecast we use the elasticities of the regressions that include Sion as a comparison site (extensive $-0.38$, calculated from the log(fee) coefficient of $-0.188$ in Table~B3(c); intensive $-0.14$, Table~C2(c)) and apply them to the Lausanne 2025 baseline. We prefer them to the raw before-after values ($-0.30$ and $-0.06$), because the raw values mix the fee effect with the general rise in car use seen in Sion, where the fee did not change, and the raw intensive value is biased towards zero by composition: the employees who stopped driving were occasional drivers. With constant elasticities, every doubling of the fee lowers the car share by about 23\% and the days per car user by about 9\%. Since the total elasticity ($-0.52$) is smaller than one in absolute value, every fee increase both reduces car use and raises revenue. At CHF~6, the car share falls from 43.9\% to 37.7\%, car days per employee by 19\%, and revenue rises by about 22\% (Table~D1 and Figure~D1).
+#
+# \textbf{Two-tier tariff.} We recommend CHF~6, with a CHF~1 discount for the 84 eligible employees (low income and either poor transit access or two or more children). Each group starts from its own 2025 baseline and responds with the central elasticities; the data support this, as the car share of the eligible group fell by 10.7~pp between 2024 and 2025, against 9.9~pp for all others. Car days fall by 17.8\% instead of 18.9\% under a uniform CHF~6, the car share falls to 38.0\%, and annual revenue rises by CHF~44,892 instead of CHF~48,127 (about CHF~37,000 in 2026, because the new fee applies from 1 March). The discount therefore costs about CHF~3,000 per year and one percentage point of the reduction (Table~D3).
+#
+# \textbf{Sensitivity.} We vary the response in four ways (Table~D2): both elasticities at the lower and at the upper end of their 95\% confidence interval, the raw Lausanne-only elasticities, and a linear-in-log form of the car share. At CHF~6 the results stay close together: the car share lies between 36.2\% and 39.0\%, car days fall by 13\% to 23\%, and annual revenue lies between CHF~258,000 and 289,000. The spread grows quickly beyond that: at CHF~8 the car share ranges from 31\% to 36\% and revenue from CHF~284,000 to 348,000.
+#
+# \textbf{Credible range.} The data contain a single fee change, from CHF~2 to CHF~4. We therefore consider forecasts credible up to CHF~6, which is 1.5 times the highest observed fee; CHF~8 is indicative only, and CHF~10 lies outside the evidence. The main reason the forecasts may fail is selection: those who could easily switch have already done so, so the remaining drivers are likely less responsive. Constant elasticities ignore this, so the predicted reductions are best read as upper bounds and revenue as a lower bound, increasingly so at higher fees. The confidence ranges reflect statistical uncertainty only.
+
+# %% [markdown]
+# Middle version
+
+# %% [markdown]
+# For the central forecast we use the elasticities of the regressions that include Sion as a comparison site (extensive $-0.38$, calculated from the log(fee) coefficient of $-0.188$ in Table~B3(c); intensive $-0.14$, Table~C2(c)) and apply them to the Lausanne 2025 baseline. We prefer them to the raw before-after values ($-0.30$ and $-0.06$), because the raw values mix the fee effect with the general rise in car use seen in Sion, where the fee did not change, and the raw intensive value is biased towards zero by composition. With constant elasticities, doubling the fee lowers the car share by about 23\% and the days per car user by about 9\%. Since the total elasticity ($-0.52$) is smaller than one in absolute value, every fee increase reduces car use and raises revenue. At CHF~6 the car share falls from 43.9\% to 37.7\%, car days per employee by 19\%, and revenue rises by 22\% (Table~D1 and Figure~D1).
+#
+# \textbf{Two-tier tariff.} We recommend CHF~6, with a CHF~1 discount for the 84 eligible employees (low income and either poor transit access or two or more children). Each group starts from its own 2025 baseline and responds with the central elasticities, which the data support: the car share of the eligible group fell by 10.7~pp between 2024 and 2025, against 9.9~pp for all others. Car days fall by 17.8\% instead of 18.9\% under a uniform CHF~6, and annual revenue rises by CHF~44,892 instead of CHF~48,127 (about CHF~37,000 in 2026, as the new fee applies from 1 March). The discount costs about CHF~3,000 per year (Table~D3).
+#
+# \textbf{Sensitivity and credible range.} We vary the response in four ways (Table~D2): both elasticities at the ends of their 95\% confidence interval, the raw Lausanne-only elasticities, and a linear-in-log form of the car share. At CHF~6 the results stay close together (car share 36.2\% to 39.0\%, revenue CHF~258,000 to 289,000), and the spread grows quickly beyond. The data contain only one fee change, from CHF~2 to CHF~4, so we consider forecasts credible up to CHF~6 (1.5 times the highest observed fee); CHF~8 is indicative only and CHF~10 lies outside the evidence. The main reason forecasts may fail is selection: the remaining drivers are likely less responsive than the average 2025 driver, so the predicted reductions are best read as upper bounds and revenue as a lower bound. The confidence ranges reflect statistical uncertainty only.
+
+# %% [markdown]
+# Short version Latex
+
+# %% [markdown]
+# The central forecast uses the elasticities of the regressions with Sion as a comparison site (extensive $-0.38$, intensive $-0.14$, total $-0.52$; Tables~B3(c) and C2(c)), applied to the Lausanne 2025 baseline; the raw before-after values are shown as a sensitivity check (Table~D2). At CHF~6 the car share falls from 43.9\% to 37.7\%, car days by 19\%, and revenue rises by 22\% (Table~D1). The recommended two-tier tariff (CHF~6, CHF~5 for the 84 eligible employees) reduces car days by 17.8\% and raises CHF~44,892 per year (about CHF~37,000 in 2026); the discount costs about CHF~3,000 (Table~D3). Forecasts are credible up to CHF~6, where all variants agree (car share 36.2--39.0\%); CHF~8 is indicative only and CHF~10 lies outside the evidence. Because the remaining drivers are likely less responsive, the reductions are best read as upper bounds and revenue as a lower bound.
 
 
 
