@@ -1922,6 +1922,8 @@ ax[1].set_title("Revenue", fontsize=10)
 fig.text(0.5, -0.04, "Lausanne, 2025 baseline CHF 4 (N=800). Observed fees: CHF 2 and 4 only. Credible range up to CHF 6 (1.5x the highest observed fee);\n"
          "CHF 8 is indicative only and CHF 10 lies outside the evidence.",
          ha="center", fontsize=8)
+fig.suptitle("Figure D1: Effect of the parking fee on car use and revenue, Lausanne",
+             fontsize=12, weight="bold", y=1.02)
 plt.tight_layout()
 plt.savefig("figure_D1.png", dpi=300, bbox_inches="tight")
 show()
