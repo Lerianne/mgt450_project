@@ -1512,7 +1512,7 @@ headers = ["Group 1", "Group 2", "Difference\n(2 − 1)", "p-value"]
 fmt = make_fmt({"p-value": "{:.3f}"})
 note = ("Notes: Lausanne. Panel B uses 2024 characteristics. p-values from Welch two-sample t-tests (shares: tests on 0/1 indicators).\n"
         "Because no one joined the car-user group in Lausanne (see Table B1), the 2025 car users are exactly the 2024 stayers.")
-booktabs_panels(S1, headers, "Table S1: Selection into the car-user sample, Lausanne", note, "table_S1.png",
+booktabs_panels(S1, headers, "Support Table S1: Selection into the car-user sample, Lausanne", note, "table_S1.png",
                 fmt, label_w=3.6, col_w=1.4)
 
 # %%
@@ -2068,7 +2068,7 @@ M = pd.DataFrame({
     index=[lab for _, lab in order])
 print(M.to_string())
 note = "Notes: Lausanne, 800 employees, 46 working weeks, baseline CHF 4 (2025). Central elasticities; all eligible employees are assumed to claim the discount."
-booktabs(M, "Table 1: Tariff options compared (central forecast, Lausanne)", "table_D4.png", note=note,
+booktabs(M, "Memo Table 1: Tariff options compared (central forecast, Lausanne)", "table_D4.png", note=note,
          col_w=[2.6, 1.8, 1.7], label_w=3.2, row_h=0.45, header_fs=9.5, body_fs=10)
 
 # %%
@@ -2476,6 +2476,8 @@ booktabs_panels(
     fmt=make_fmt({"Sample size": "{:.0f}", "Share all": "{:.2f}", "Share drivers": "{:.2f}"}),
     label_w=3.2, col_w=1.8,
 )
+
+
 
 # %% [markdown]
 # ## Interpretation
